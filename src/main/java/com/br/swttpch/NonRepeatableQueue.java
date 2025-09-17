@@ -1,96 +1,125 @@
 package com.br.swttpch;
 
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.List;
-import java.util.Objects;
+
+import java.util.*;
 
 public class NonRepeatableQueue<T extends NonRepeatableQueueAbstractObject> {
-    private final List<T> queue;
-    private final String[] keySequence;
+    private HashMap<String, KeySequence> keySequence;
+    private final HashMap<Integer, List<T>> queueHash;
 
     NonRepeatableQueue(int count){
-        queue = new ArrayList<T>();
-        keySequence = new String[count];
+        keySequence = new HashMap<String, KeySequence>();
+        queueHash = new HashMap<Integer, List<T>>();
     }
 
     public void push(T obj) {
         addKeyToKeySequence(obj.getKey());
-        int currentKeyIndex = 0;
-        if(queue.isEmpty()) {
-            queue.add(obj);
+
+        int count = keySequence.get(obj.getKey()).getCount();
+        List<T> list = queueHash.get(count);
+        if(list == null) {
+            list = new ArrayList<>();
+            list.add(obj);
+            queueHash.put(count, list);
             return;
         }
-
-        for (int i = 0; i < queue.size(); i++) {
-            String currentKeyInSequence = keySequence[currentKeyIndex];
-
-            if(i == queue.size()-1){
-                if(!Objects.equals(queue.get(i).getKey(), currentKeyInSequence)){
-                    if(obj.getKey().equals(currentKeyInSequence)){
-                        queue.add(i,obj);
-                        break;
-                    }
-                }
-                queue.add(obj);
-                break;
-            }
-
-            if(queue.get(i+1).getKey().equals(queue.get(i).getKey())) {
-                if(currentKeyInSequence.equals(queue.get(i+1).getKey())){
-                    queue.add(obj);
-                } else {
-                    queue.add(i+1, obj);
-                }
-                break;
-            }
-
-            if(queue.get(i).getKey().equals(currentKeyInSequence)){
-                if(currentKeyIndex == keySequence.length -1){
-                    currentKeyIndex = 0;
-                } else {
-                    currentKeyIndex++;
-                }
-            }
-        }
+        list.add(obj);
+        sortByKeySequence(list);
+        queueHash.put(count, list);
     }
 
     public T pop(){
-        T obj = queue.get(0);
-        queue.remove(0);
-        return obj;
+        List<T> arr = queueHash.get(1);
+        T retornable = arr.get(0);
+        arr.remove(0);
+        queueHash.put(1, arr);
+        if(arr.isEmpty()){
+            recalculateQueueHash();
+        }
+        removeKeyFromKeySequence(retornable.getKey());
+        return retornable;
     }
 
-    private Boolean hasKeyInQueue(String key){
-        return queue.stream().anyMatch(test -> test.getKey() == key);
+    private void recalculateQueueHash(){
+        queueHash.remove(1);
+        for (int i = 1; i <= queueHash.size(); i++) {
+            queueHash.put(i, queueHash.get(i+1));
+        }
+        queueHash.remove(queueHash.size());
     }
 
-    private Boolean isKeyLastPositionInQueue(String key){
-        return queue.get(queue.size() - 1).getKey() == key;
+    private void removeKeyFromKeySequence(String key){
+        KeySequence count = keySequence.get(key);
+        if(count.getCount() == 1) {
+            keySequence.remove(key);
+           for(String temp : keySequence.keySet()){
+               if(keySequence.get(temp).getPosition() < count.getPosition()){
+                   continue;
+               }
+               KeySequence temporary = keySequence.get(temp);
+               temporary.setPosition(temporary.getPosition() - 1);
+               keySequence.put(temp, temporary);
+           }
+           return;
+        }
+        count.setCount(count.getCount() -1 );
+
+        keySequence.put(key, count);
     }
 
     public String[] getKeys() {
-        return queue.stream().map(T::getKey).toArray(String[]::new);
+        List<String> list = new ArrayList<>();
+        for (List<T> arr : queueHash.values()){
+            for(T obj : arr){
+                list.add(obj.getKey());
+            }
+        }
+        return list.stream().map(String::toString).toArray(String[]::new);
     }
 
-    private void addKeyToKeySequence(String key) {
-        if(keySequence[0] == null){
-            keySequence[0] = key;
-            return;
+    public String[] getKeysInSequence() {
+        String[] list = new String[keySequence.size()];
+        for(String key : keySequence.keySet()){
+            KeySequence keySequence1 = keySequence.get(key);
+            list[keySequence1.getPosition() -1 ] = key;
         }
-       if( Arrays.stream(keySequence).filter(el -> el != null && el.equals(key)).count() > 0){
-           return;
-       }
-        for(int i = 0; i < keySequence.length; i++){
-            if(keySequence[i] == null) {
-                keySequence[i] = key;
-                break;
+        return list;
+    }
+
+    private void sortByKeySequence(List<T> list) {
+        int listSize = list.size();
+        for (int i = listSize - 1; i >0; i--) {
+            int indexOfCurrentKey = getIndexOfKeyInKeySequence(list.get(i).getKey());
+            int indexOfPreviousKey = getIndexOfKeyInKeySequence(list.get(i-1).getKey());
+
+            if(indexOfCurrentKey < indexOfPreviousKey) {
+                T temp = list.get(i - 1);
+                list.remove(i-1);
+                list.add(i, temp);
             }
         }
     }
 
 
-    public String[] getKeySequence() {
-        return keySequence;
+    private int getIndexOfKeyInKeySequence(String key){
+        for (int i = 0; i < keySequence.size(); i++) {
+            if(key.equals(keySequence.keySet().toArray()[i])){
+                String keyInner = (String) keySequence.keySet().toArray()[i];
+                int position = keySequence.get(keyInner).getPosition();
+                return position -1;
+            }
+        }
+        return -1;
+    }
+
+    private void addKeyToKeySequence(String key) {
+        if(keySequence.containsKey(key)){
+            KeySequence keySequence1 = keySequence.get(key);
+            keySequence1.setCount(keySequence1.getCount() + 1);
+            keySequence.put(key, keySequence1);
+            return;
+        }
+
+        keySequence.put(key, new KeySequence(1,keySequence.size() + 1));
     }
 }
