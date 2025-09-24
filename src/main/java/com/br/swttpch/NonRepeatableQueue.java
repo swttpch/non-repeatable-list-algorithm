@@ -4,35 +4,35 @@ package com.br.swttpch;
 import java.util.*;
 
 public class NonRepeatableQueue<T extends NonRepeatableQueueAbstractObject> {
-    private HashMap<String, KeySequence> keySequence;
-    private final HashMap<Integer, List<T>> queueHash;
+    private final HashMap<String, KeySequence> keySequenceHashMap;
+    private final HashMap<Integer, List<T>> queueHashMap;
 
-    NonRepeatableQueue(int count){
-        keySequence = new HashMap<String, KeySequence>();
-        queueHash = new HashMap<Integer, List<T>>();
+    NonRepeatableQueue(){
+        keySequenceHashMap = new HashMap<String, KeySequence>();
+        queueHashMap = new HashMap<Integer, List<T>>();
     }
 
     public void push(T obj) {
         addKeyToKeySequence(obj.getKey());
 
-        int count = keySequence.get(obj.getKey()).getCount();
-        List<T> list = queueHash.get(count);
-        if(list == null) {
-            list = new ArrayList<>();
-            list.add(obj);
-            queueHash.put(count, list);
+        int lastIndexOfSliceOfQueue = keySequenceHashMap.get(obj.getKey()).getCount();
+        List<T> sliceOfQueue = queueHashMap.get(lastIndexOfSliceOfQueue);
+        if(sliceOfQueue == null) {
+            sliceOfQueue = new ArrayList<>();
+            sliceOfQueue.add(obj);
+            queueHashMap.put(lastIndexOfSliceOfQueue, sliceOfQueue);
             return;
         }
-        list.add(obj);
-        sortByKeySequence(list);
-        queueHash.put(count, list);
+        sliceOfQueue.add(obj);
+        sortSliceOfQueueBasedOnKeySequence(sliceOfQueue);
+        queueHashMap.put(lastIndexOfSliceOfQueue, sliceOfQueue);
     }
 
     public T pop(){
-        List<T> arr = queueHash.get(1);
+        List<T> arr = queueHashMap.get(1);
         T retornable = arr.get(0);
         arr.remove(0);
-        queueHash.put(1, arr);
+        queueHashMap.put(1, arr);
         if(arr.isEmpty()){
             recalculateQueueHash();
         }
@@ -41,35 +41,35 @@ public class NonRepeatableQueue<T extends NonRepeatableQueueAbstractObject> {
     }
 
     private void recalculateQueueHash(){
-        queueHash.remove(1);
-        for (int i = 1; i <= queueHash.size(); i++) {
-            queueHash.put(i, queueHash.get(i+1));
+        queueHashMap.remove(1);
+        for (int i = 1; i <= queueHashMap.size(); i++) {
+            queueHashMap.put(i, queueHashMap.get(i+1));
         }
-        queueHash.remove(queueHash.size());
+        queueHashMap.remove(queueHashMap.size());
     }
 
     private void removeKeyFromKeySequence(String key){
-        KeySequence count = keySequence.get(key);
+        KeySequence count = keySequenceHashMap.get(key);
         if(count.getCount() == 1) {
-            keySequence.remove(key);
-           for(String temp : keySequence.keySet()){
-               if(keySequence.get(temp).getPosition() < count.getPosition()){
+            keySequenceHashMap.remove(key);
+           for(String temp : keySequenceHashMap.keySet()){
+               if(keySequenceHashMap.get(temp).getPosition() < count.getPosition()){
                    continue;
                }
-               KeySequence temporary = keySequence.get(temp);
+               KeySequence temporary = keySequenceHashMap.get(temp);
                temporary.setPosition(temporary.getPosition() - 1);
-               keySequence.put(temp, temporary);
+               keySequenceHashMap.put(temp, temporary);
            }
            return;
         }
         count.setCount(count.getCount() -1 );
 
-        keySequence.put(key, count);
+        keySequenceHashMap.put(key, count);
     }
 
     public String[] getKeys() {
         List<String> list = new ArrayList<>();
-        for (List<T> arr : queueHash.values()){
+        for (List<T> arr : queueHashMap.values()){
             for(T obj : arr){
                 list.add(obj.getKey());
             }
@@ -78,34 +78,34 @@ public class NonRepeatableQueue<T extends NonRepeatableQueueAbstractObject> {
     }
 
     public String[] getKeysInSequence() {
-        String[] list = new String[keySequence.size()];
-        for(String key : keySequence.keySet()){
-            KeySequence keySequence1 = keySequence.get(key);
+        String[] list = new String[keySequenceHashMap.size()];
+        for(String key : keySequenceHashMap.keySet()){
+            KeySequence keySequence1 = keySequenceHashMap.get(key);
             list[keySequence1.getPosition() -1 ] = key;
         }
         return list;
     }
 
-    private void sortByKeySequence(List<T> list) {
-        int listSize = list.size();
-        for (int i = listSize - 1; i >0; i--) {
-            int indexOfCurrentKey = getIndexOfKeyInKeySequence(list.get(i).getKey());
-            int indexOfPreviousKey = getIndexOfKeyInKeySequence(list.get(i-1).getKey());
+    private void sortSliceOfQueueBasedOnKeySequence(List<T> sliceOfQueue) {
+        int sliceOfQueueSize = sliceOfQueue.size();
+        for (int i = sliceOfQueueSize - 1; i >0; i--) {
+            int currentKeyIndex = getIndexOfKeyInKeySequence(sliceOfQueue.get(i).getKey());
+            int previousKeyIndex = getIndexOfKeyInKeySequence(sliceOfQueue.get(i-1).getKey());
 
-            if(indexOfCurrentKey < indexOfPreviousKey) {
-                T temp = list.get(i - 1);
-                list.remove(i-1);
-                list.add(i, temp);
+            if(currentKeyIndex < previousKeyIndex) {
+                T temporaryObject = sliceOfQueue.get(i - 1);
+                sliceOfQueue.remove(i-1);
+                sliceOfQueue.add(i, temporaryObject);
             }
         }
     }
 
 
     private int getIndexOfKeyInKeySequence(String key){
-        for (int i = 0; i < keySequence.size(); i++) {
-            if(key.equals(keySequence.keySet().toArray()[i])){
-                String keyInner = (String) keySequence.keySet().toArray()[i];
-                int position = keySequence.get(keyInner).getPosition();
+        for (int i = 0; i < keySequenceHashMap.size(); i++) {
+            if(key.equals(keySequenceHashMap.keySet().toArray()[i])){
+                String keyInner = (String) keySequenceHashMap.keySet().toArray()[i];
+                int position = keySequenceHashMap.get(keyInner).getPosition();
                 return position -1;
             }
         }
@@ -113,13 +113,13 @@ public class NonRepeatableQueue<T extends NonRepeatableQueueAbstractObject> {
     }
 
     private void addKeyToKeySequence(String key) {
-        if(keySequence.containsKey(key)){
-            KeySequence keySequence1 = keySequence.get(key);
+        if(keySequenceHashMap.containsKey(key)){
+            KeySequence keySequence1 = keySequenceHashMap.get(key);
             keySequence1.setCount(keySequence1.getCount() + 1);
-            keySequence.put(key, keySequence1);
+            keySequenceHashMap.put(key, keySequence1);
             return;
         }
 
-        keySequence.put(key, new KeySequence(1,keySequence.size() + 1));
+        keySequenceHashMap.put(key, new KeySequence(1, keySequenceHashMap.size() + 1));
     }
 }

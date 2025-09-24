@@ -11,7 +11,7 @@ public class NonRepeatableQueueTest {
 
     @Before
     public void setUp() {
-        queue = new NonRepeatableQueue<>(3);
+        queue = new NonRepeatableQueue<>();
     }
 
     private String keysToString(String[] keys) {
